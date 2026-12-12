@@ -782,6 +782,28 @@ export const StaffPage: React.FC = () => {
                     </span>
                   )}
                 </div>
+                {(staffDetails?.profile?.services || selectedStaff.profile?.services || []).some((sv: string) => String(sv).includes('massage')) && (
+                  <div style={{
+                    marginTop: 12,
+                    padding: '8px 12px',
+                    borderRadius: '8px',
+                    background: '#F8FAFC',
+                    border: '1px solid #E2E8F0',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontSize: '12.5px',
+                  }}>
+                    <span style={{ color: '#64748B', fontWeight: 600 }}>Massage Client Preference:</span>
+                    <span style={{ fontWeight: 700, color: '#0F172A', textTransform: 'capitalize' }}>
+                      {(staffDetails?.profile?.massageClientPreference || selectedStaff.profile?.massageClientPreference || 'both') === 'both'
+                        ? 'Both (Male & Female)'
+                        : (staffDetails?.profile?.massageClientPreference || selectedStaff.profile?.massageClientPreference) === 'male'
+                          ? 'Male Only'
+                          : 'Female Only'}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* KYC Verification Status & Action */}

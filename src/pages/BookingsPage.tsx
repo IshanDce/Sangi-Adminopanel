@@ -347,6 +347,21 @@ export const BookingsPage: React.FC = () => {
                           <div style={{ fontWeight: 700, color: '#0F172A', fontSize: '13.5px', marginTop: 4 }}>
                             {b.service || 'Home Service'}
                           </div>
+                          {b.serviceFor && (
+                            <span style={{
+                              display: 'inline-block',
+                              marginTop: 3,
+                              fontSize: '10.5px',
+                              fontWeight: 700,
+                              padding: '2px 7px',
+                              borderRadius: '6px',
+                              background: b.serviceFor === 'female' ? '#FDF2F8' : '#EFF6FF',
+                              color: b.serviceFor === 'female' ? '#BE185D' : '#1D4ED8',
+                              border: `1px solid ${b.serviceFor === 'female' ? '#FBCFE8' : '#BFDBFE'}`,
+                            }}>
+                              For {b.serviceFor === 'female' ? 'Female' : 'Male'}
+                            </span>
+                          )}
                           <div style={{ fontSize: '11px', color: '#94A3B8' }}>
                             {b.createdAt ? new Date(b.createdAt).toLocaleDateString() : 'Today'}
                           </div>
@@ -518,8 +533,23 @@ export const BookingsPage: React.FC = () => {
               }}>
                 <div>
                   <div style={{ fontSize: '11px', color: '#64748B' }}>Service Requested</div>
-                  <div style={{ fontSize: '16px', fontWeight: 800, color: '#0F172A', marginTop: 2 }}>
-                    {selectedBooking.service || 'Home Service'}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
+                    <span style={{ fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>
+                      {selectedBooking.service || 'Home Service'}
+                    </span>
+                    {selectedBooking.serviceFor && (
+                      <span style={{
+                        fontSize: '11.5px',
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: '6px',
+                        background: selectedBooking.serviceFor === 'female' ? '#FDF2F8' : '#EFF6FF',
+                        color: selectedBooking.serviceFor === 'female' ? '#BE185D' : '#1D4ED8',
+                        border: `1px solid ${selectedBooking.serviceFor === 'female' ? '#FBCFE8' : '#BFDBFE'}`,
+                      }}>
+                        For {selectedBooking.serviceFor === 'female' ? 'Female' : 'Male'}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <StatusBadge status={selectedBooking.status} />
