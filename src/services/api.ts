@@ -73,10 +73,11 @@ class ApiClient {
   }
 
   // ── Staff & KYC ──
-  getStaff(params: { search?: string; kycStatus?: string; isBlocked?: string; service?: string; page?: number; limit?: number } = {}) {
+  getStaff(params: { search?: string; kycStatus?: string; policeVerificationStatus?: string; isBlocked?: string; service?: string; page?: number; limit?: number } = {}) {
     const query = new URLSearchParams();
     if (params.search) query.set('search', params.search);
     if (params.kycStatus) query.set('kycStatus', params.kycStatus);
+    if (params.policeVerificationStatus) query.set('policeVerificationStatus', params.policeVerificationStatus);
     if (params.isBlocked) query.set('isBlocked', params.isBlocked);
     if (params.service) query.set('service', params.service);
     if (params.page) query.set('page', String(params.page));
@@ -90,6 +91,13 @@ class ApiClient {
 
   updateStaffKyc(id: string, action: 'approve' | 'reject', rejectionReason?: string) {
     return this.request<{ success: boolean; message: string; profile: any }>(`/admin/staff/${id}/kyc`, {
+      method: 'PUT',
+      body: JSON.stringify({ action, rejectionReason }),
+    });
+  }
+
+  updateStaffPoliceVerification(id: string, action: 'approve' | 'reject', rejectionReason?: string) {
+    return this.request<{ success: boolean; message: string; profile: any }>(`/admin/staff/${id}/police-verification`, {
       method: 'PUT',
       body: JSON.stringify({ action, rejectionReason }),
     });

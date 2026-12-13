@@ -34,7 +34,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { to: '/staff', label: 'Staff Directory', icon: Briefcase },
     {
       to: '/kyc-approval',
-      label: 'KYC Verification',
+      label: 'KYC & Police Docs',
       icon: ShieldCheck,
       badge: pendingKycCount > 0 ? pendingKycCount : undefined,
       badgeColor: 'badge-warning',

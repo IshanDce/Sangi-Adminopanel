@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { 
-  FileCheck, CheckCircle2, XCircle, Search, Eye, AlertCircle, 
+  FileCheck, FileText, CheckCircle2, XCircle, Search, Eye, AlertCircle, 
   ExternalLink, Phone, Mail, Award, Clock, RefreshCw, ZoomIn, ShieldCheck, UserX, Users
 } from 'lucide-react';
 import { AdminShell } from '../components/layout/AdminShell';
@@ -8,15 +8,18 @@ import { Modal } from '../components/common/Modal';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { api } from '../services/api';
 
+type FilterTab = 'pending' | 'police_pending' | 'police_approved' | 'not_submitted' | 'approved' | 'rejected';
+
 export const KycApprovalPage: React.FC = () => {
   const [staffList, setStaffList] = useState<any[]>([]);
-  const [filterStatus, setFilterStatus] = useState<'pending' | 'not_submitted' | 'approved' | 'rejected'>('pending');
+  const [filterStatus, setFilterStatus] = useState<FilterTab>('pending');
   const [search, setSearch] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [total, setTotal] = useState(0);
 
   // Approval / Rejection modal
   const [selectedStaff, setSelectedStaff] = useState<any | null>(null);
+  const [rejectMode, setRejectMode] = useState<'kyc' | 'police'>('kyc');
   const [rejectionReason, setRejectionReason] = useState('');
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -27,11 +30,19 @@ export const KycApprovalPage: React.FC = () => {
   const fetchKycStaff = async () => {
     setIsLoading(true);
     try {
-      const res = await api.getStaff({
-        kycStatus: filterStatus,
+      const params: any = {
         search: search.trim() || undefined,
         limit: 25,
-      });
+      };
+      if (filterStatus === 'police_pending') {
+        params.policeVerificationStatus = 'pending';
+      } else if (filterStatus === 'police_approved') {
+        params.policeVerificationStatus = 'approved';
+      } else {
+        params.kycStatus = filterStatus;
+      }
+
+      const res = await api.getStaff(params);
       if (res.success) {
         setStaffList(res.staff);
         setTotal(res.pagination.total);
@@ -64,12 +75,34 @@ export const KycApprovalPage: React.FC = () => {
     }
   };
 
+  const handleApprovePolice = async (staff: any) => {
+    const name = staff.fullName || staff.name || 'Staff Partner';
+    if (!window.confirm(`Approve Police Verification for ${name}? Once approved, this partner will become visible to customers for Massage & Spa bookings.`)) {
+      return;
+    }
+    setActionLoading(true);
+    try {
+      await api.updateStaffPoliceVerification(staff._id, 'approve');
+      alert(`Police Verification Approved for ${name}! Now live for Massage & Spa bookings.`);
+      fetchKycStaff();
+    } catch (err: any) {
+      alert(err.message || 'Police verification approval failed');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleRejectConfirm = async () => {
     if (!selectedStaff || !rejectionReason.trim()) return;
     setActionLoading(true);
     try {
-      await api.updateStaffKyc(selectedStaff._id, 'reject', rejectionReason.trim());
-      alert(`KYC rejected. Notification sent to ${selectedStaff.fullName || selectedStaff.name}.`);
+      if (rejectMode === 'police') {
+        await api.updateStaffPoliceVerification(selectedStaff._id, 'reject', rejectionReason.trim());
+        alert(`Police Verification rejected. Notification sent to ${selectedStaff.fullName || selectedStaff.name}.`);
+      } else {
+        await api.updateStaffKyc(selectedStaff._id, 'reject', rejectionReason.trim());
+        alert(`KYC rejected. Notification sent to ${selectedStaff.fullName || selectedStaff.name}.`);
+      }
       setIsRejectModalOpen(false);
       setRejectionReason('');
       fetchKycStaff();
@@ -82,8 +115,8 @@ export const KycApprovalPage: React.FC = () => {
 
   return (
     <AdminShell
-      title="Staff KYC Verification Desk"
-      subtitle="Review government identity documents (Aadhaar & PAN) and authorize service partners (Rule #2)"
+      title="Staff KYC & Police Verification Desk"
+      subtitle="Review government identity documents (Aadhaar & PAN) and Police Verification Certificates for Massage & Spa partners"
       onRefresh={fetchKycStaff}
       isRefreshing={isLoading}
     >
@@ -95,13 +128,25 @@ export const KycApprovalPage: React.FC = () => {
               onClick={() => setFilterStatus('pending')}
               className={`tab-btn ${filterStatus === 'pending' ? 'active' : ''}`}
             >
-              Pending Approval ({filterStatus === 'pending' ? total : '•'})
+              KYC Pending ({filterStatus === 'pending' ? total : '•'})
+            </button>
+            <button
+              onClick={() => setFilterStatus('police_pending')}
+              className={`tab-btn ${filterStatus === 'police_pending' ? 'active' : ''}`}
+            >
+              Police Verification ({filterStatus === 'police_pending' ? total : '•'})
+            </button>
+            <button
+              onClick={() => setFilterStatus('police_approved')}
+              className={`tab-btn ${filterStatus === 'police_approved' ? 'active' : ''}`}
+            >
+              Police Verified
             </button>
             <button
               onClick={() => setFilterStatus('not_submitted')}
               className={`tab-btn ${filterStatus === 'not_submitted' ? 'active' : ''}`}
             >
-              Incomplete / Not Submitted ({filterStatus === 'not_submitted' ? total : '•'})
+              Incomplete / No KYC ({filterStatus === 'not_submitted' ? total : '•'})
             </button>
             <button
               onClick={() => setFilterStatus('approved')}
@@ -156,6 +201,11 @@ export const KycApprovalPage: React.FC = () => {
               const aadhaarBack = kyc.aadhaarBackUrl || kyc.documents?.find((d: any) => d.type === 'aadhaar_back')?.url;
               const panDoc = kyc.panCardUrl || kyc.documents?.find((d: any) => d.type === 'pan')?.url;
               const services: string[] = st.profile?.services || st.profile?.categories || [];
+              const policeDoc = st.profile?.policeVerification || {};
+              const policeUrl: string | undefined = policeDoc.documentUrl;
+              const policeStatus: string = st.profile?.policeVerificationStatus || 'not_submitted';
+              const isPolicePdf = policeDoc.fileType === 'pdf' || (policeUrl ? /\.pdf(\?|$)/i.test(policeUrl) : false);
+              const offersMassage = services.some((srv: string) => String(srv).toLowerCase().includes('massage'));
 
               return (
                 <div
@@ -372,6 +422,124 @@ export const KycApprovalPage: React.FC = () => {
                         </div>
                       </>
                     )}
+
+                    {/* Police Verification Section (Required for Massage & Spa) */}
+                    {(policeUrl || offersMassage || filterStatus === 'police_pending' || filterStatus === 'police_approved') && (
+                      <div style={{
+                        marginTop: 4,
+                        padding: '12px',
+                        borderRadius: '10px',
+                        background: '#FFFFFF',
+                        border: policeStatus === 'approved'
+                          ? '1px solid #BBF7D0'
+                          : policeStatus === 'pending'
+                            ? '1px solid #FDE68A'
+                            : '1px solid #E2E8F0',
+                      }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '12px', fontWeight: 800, color: '#0F172A' }}>
+                            <ShieldCheck size={14} color={policeStatus === 'approved' ? '#16A34A' : '#B45309'} />
+                            <span>Police Verification (Massage &amp; Spa)</span>
+                          </div>
+                          <StatusBadge status={policeStatus} />
+                        </div>
+
+                        {policeUrl ? (
+                          isPolicePdf ? (
+                            <a
+                              href={policeUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '10px 12px',
+                                borderRadius: '8px',
+                                background: '#FEF2F2',
+                                border: '1px solid #FECACA',
+                                color: '#991B1B',
+                                textDecoration: 'none',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                              }}
+                            >
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <FileText size={16} color="#DC2626" /> Police Verification Certificate (PDF)
+                              </span>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                Open PDF <ExternalLink size={12} />
+                              </span>
+                            </a>
+                          ) : (
+                            <div
+                              onClick={() => setLightboxImg({ url: policeUrl, title: `${displayName} — Police Verification` })}
+                              style={{
+                                height: 95,
+                                background: '#FFFFFF',
+                                border: '1px solid #CBD5E1',
+                                borderRadius: '8px',
+                                overflow: 'hidden',
+                                cursor: 'pointer',
+                                position: 'relative',
+                              }}
+                            >
+                              <img src={policeUrl} alt="Police Verification" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                              <div style={{
+                                position: 'absolute',
+                                inset: 0,
+                                background: 'rgba(0,0,0,0.3)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: '#FFFFFF',
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                gap: 4,
+                              }}>
+                                <ZoomIn size={14} /> View Police Certificate
+                              </div>
+                            </div>
+                          )
+                        ) : (
+                          <div style={{ fontSize: '11.5px', color: '#92400E', background: '#FFFBEB', padding: '8px 10px', borderRadius: '6px' }}>
+                            Police verification certificate not uploaded yet. Staff will not appear in customer Massage &amp; Spa listings until approved.
+                          </div>
+                        )}
+
+                        {policeDoc.rejectionReason && policeStatus === 'rejected' && (
+                          <div style={{ fontSize: '11px', color: '#B91C1C', marginTop: 6 }}>
+                            Reason: {policeDoc.rejectionReason}
+                          </div>
+                        )}
+
+                        {policeUrl && policeStatus !== 'approved' && (
+                          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedStaff(st);
+                                setRejectMode('police');
+                                setIsRejectModalOpen(true);
+                              }}
+                              className="btn btn-danger-outline btn-sm"
+                              style={{ flex: 1 }}
+                            >
+                              <XCircle size={13} /> Reject Police
+                            </button>
+                            <button
+                              type="button"
+                              disabled={actionLoading}
+                              onClick={() => handleApprovePolice(st)}
+                              className="btn btn-primary btn-sm"
+                              style={{ flex: 1 }}
+                            >
+                              <CheckCircle2 size={13} /> Approve Police
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Actions Bar */}
@@ -379,7 +547,37 @@ export const KycApprovalPage: React.FC = () => {
                     <span style={{ fontSize: '11.5px', color: '#94A3B8' }}>
                       Registered: {st.createdAt ? new Date(st.createdAt).toLocaleDateString() : 'N/A'}
                     </span>
-                    {filterStatus === 'not_submitted' || (!aadhaarFront && !panDoc) ? (
+                    {filterStatus === 'police_pending' || filterStatus === 'police_approved' ? (
+                      policeStatus === 'approved' ? (
+                        <span style={{ fontSize: '12px', fontWeight: 700, color: '#16A34A', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          <ShieldCheck size={14} /> Massage &amp; Spa Active
+                        </span>
+                      ) : (
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedStaff(st);
+                              setRejectMode('police');
+                              setIsRejectModalOpen(true);
+                            }}
+                            className="btn btn-danger-outline btn-sm"
+                          >
+                            <XCircle size={14} />
+                            <span>Reject</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionLoading || !policeUrl}
+                            onClick={() => handleApprovePolice(st)}
+                            className="btn btn-primary btn-sm"
+                          >
+                            <CheckCircle2 size={14} />
+                            <span>Approve Police</span>
+                          </button>
+                        </div>
+                      )
+                    ) : filterStatus === 'not_submitted' || (!aadhaarFront && !panDoc) ? (
                       <a
                         href={`tel:${st.phone}`}
                         className="btn btn-secondary btn-sm"
@@ -394,6 +592,7 @@ export const KycApprovalPage: React.FC = () => {
                           type="button"
                           onClick={() => {
                             setSelectedStaff(st);
+                            setRejectMode('kyc');
                             setIsRejectModalOpen(true);
                           }}
                           className="btn btn-danger-outline btn-sm"
@@ -419,11 +618,11 @@ export const KycApprovalPage: React.FC = () => {
           </div>
         )}
 
-        {/* ── Reject KYC Modal ── */}
+        {/* ── Reject KYC / Police Verification Modal ── */}
         <Modal
           isOpen={isRejectModalOpen}
           onClose={() => setIsRejectModalOpen(false)}
-          title="Reject KYC Submission"
+          title={rejectMode === 'police' ? 'Reject Police Verification' : 'Reject KYC Submission'}
           maxWidth="480px"
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

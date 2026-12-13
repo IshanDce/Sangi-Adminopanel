@@ -137,6 +137,33 @@ export const StaffPage: React.FC = () => {
     }
   };
 
+  const handleApprovePoliceVerification = async (staff: any) => {
+    const name = staff.fullName || staff.name || 'Staff Partner';
+    if (!window.confirm(`Approve Police Verification for ${name}? They will appear live in customer Massage & Spa listings.`)) {
+      return;
+    }
+    setActionLoading(true);
+    try {
+      await api.updateStaffPoliceVerification(staff._id, 'approve');
+      alert(`Police Verification approved for ${name}!`);
+      fetchStaff();
+      if (isDetailOpen && selectedStaff?._id === staff._id) {
+        setSelectedStaff({
+          ...selectedStaff,
+          profile: {
+            ...selectedStaff.profile,
+            policeVerificationStatus: 'approved',
+            isPoliceVerified: true,
+          },
+        });
+      }
+    } catch (err: any) {
+      alert(err.message || 'Police verification approval failed');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const dayOrder = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
   // Extract staff live GPS coordinates from profile (GeoJSON Point: [lng, lat]) or user document
@@ -845,6 +872,59 @@ export const StaffPage: React.FC = () => {
                   </button>
                 )}
               </div>
+
+              {/* Police Verification Status (Massage & Spa) */}
+              {(selectedStaff.profile?.policeVerification?.documentUrl ||
+                (staffDetails?.profile?.services || selectedStaff.profile?.services || []).some((s: string) => String(s).includes('massage'))) && (
+                <div style={{
+                  background: '#FFFFFF',
+                  border: '1px solid #E2E8F0',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 16,
+                }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <ShieldCheck size={18} color={selectedStaff.profile?.policeVerificationStatus === 'approved' ? '#16A34A' : '#B45309'} />
+                      <span style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A' }}>
+                        Police Verification (Massage &amp; Spa)
+                      </span>
+                      <StatusBadge status={selectedStaff.profile?.policeVerificationStatus || 'not_submitted'} />
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748B', marginTop: 4 }}>
+                      {selectedStaff.profile?.policeVerificationStatus === 'approved'
+                        ? 'Police certificate approved. Visible in customer Massage & Spa listings.'
+                        : selectedStaff.profile?.policeVerification?.documentUrl
+                          ? 'Certificate uploaded and awaiting Police Verification approval before appearing in Massage & Spa listings.'
+                          : 'Required for Massage & Spa: Partner has not uploaded a Police Verification Certificate yet.'}
+                    </div>
+                    {selectedStaff.profile?.policeVerification?.documentUrl && (
+                      <a
+                        href={selectedStaff.profile.policeVerification.documentUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '12px', fontWeight: 700, color: '#16A34A', textDecoration: 'none', marginTop: 6 }}
+                      >
+                        <ExternalLink size={12} /> Open Police Verification Document
+                      </a>
+                    )}
+                  </div>
+                  {selectedStaff.profile?.policeVerificationStatus === 'pending' && selectedStaff.profile?.policeVerification?.documentUrl && (
+                    <button
+                      onClick={() => handleApprovePoliceVerification(selectedStaff)}
+                      disabled={actionLoading}
+                      className="btn btn-primary btn-sm"
+                      style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}
+                    >
+                      <ShieldCheck size={14} />
+                      <span>Approve Police Doc</span>
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* Bank & Payout Details (Rule #9) */}
               <div style={{

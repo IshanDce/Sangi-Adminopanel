@@ -58,7 +58,7 @@ export const DashboardPage: React.FC = () => {
     <AdminShell
       title="Platform Operations Overview"
       subtitle="Live metrics across SANGI customers, staff partners, bookings & financial settlements"
-      pendingKycCount={stats.pendingKycCount}
+      pendingKycCount={(stats.pendingKycCount || 0) + (stats.pendingPoliceCount || 0)}
       pendingWithdrawalsCount={stats.pendingWithdrawals}
       onRefresh={() => loadStats(true)}
       isRefreshing={isRefreshing}
@@ -83,9 +83,9 @@ export const DashboardPage: React.FC = () => {
             onClick={() => navigate('/staff')}
           />
           <StatCard
-            title="Pending KYC Approvals"
-            value={stats.pendingKycCount ?? 0}
-            subtitle="Awaiting identity review"
+            title="Pending KYC & Police Docs"
+            value={(stats.pendingKycCount ?? 0) + (stats.pendingPoliceCount ?? 0)}
+            subtitle={`${stats.pendingKycCount ?? 0} KYC • ${stats.pendingPoliceCount ?? 0} Police (Massage)`}
             icon={ShieldCheck}
             color="amber"
             onClick={() => navigate('/kyc-approval')}
